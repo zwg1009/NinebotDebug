@@ -22,12 +22,18 @@ final class LightingEditorDialog extends Dialog {
 
     private final int zone;
     private final Actions actions;
-    private final TextView[] modes = new TextView[3];
+    private final TextView[] modes = new TextView[5];
+    private final TextView effectHint;
     private final TextView message;
     private final TextView apply;
     private final TextView defaults;
     private final LightingColorPanel colors;
+    private final LightingColorPanel secondColors;
+    private final LinearLayout strobeFrequency;
+    private final TextView strobeFrequencyValue;
+    private final UiSlider strobeFrequencySlider;
     private int baseMode;
+    private int strobeHz;
     private boolean busy;
 
     LightingEditorDialog(Context context, int zone, LightingProtocol.State base, Actions actions) {
@@ -35,6 +41,7 @@ final class LightingEditorDialog extends Dialog {
         this.zone = zone;
         this.actions = actions;
         baseMode = base.mode;
+        strobeHz = base.strobeHz;
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout root = AppUi.column(context);
         root.setBackgroundColor(AppUi.BG);
@@ -61,34 +68,72 @@ final class LightingEditorDialog extends Dialog {
         LinearLayout segments = new LinearLayout(context);
         segments.setPadding(dp(4), dp(4), dp(4), dp(4));
         segments.setBackground(AppUi.shape(context, AppUi.SURFACE, 0, 18));
-        String[] labels = {"常亮", "爆闪", "呼吸"};
+        String[] labels = {"常亮", "爆闪", "呼吸", "交替", "彩虹"};
         for (int i = 0; i < modes.length; i++) {
-            final int selected = i;
             modes[i] = AppUi.button(context, labels[i], false);
+            modes[i].setPadding(dp(4), dp(8), dp(4), dp(8));
+            modes[i].setTextSize(13);
+            modes[i].setSingleLine(true);
             segments.addView(modes[i], new LinearLayout.LayoutParams(0, dp(46), 1));
-            modes[i].setOnClickListener(v -> {
-                if (busy) return;
-                baseMode = selected;
-                refreshSelection();
-            });
         }
         LinearLayout.LayoutParams segmentsLp = full(54);
         segmentsLp.topMargin = dp(10);
         body.addView(segments, segmentsLp);
-        colors = new LightingColorPanel(context, base.rgb());
+        strobeFrequency = AppUi.column(context);
+        LinearLayout frequencyHeader = new LinearLayout(context);
+        frequencyHeader.setGravity(Gravity.CENTER_VERTICAL);
+        frequencyHeader.addView(AppUi.text(context, "爆闪频率", 13, AppUi.MUTED),
+                new LinearLayout.LayoutParams(0, dp(40), 1));
+        strobeFrequencyValue = AppUi.text(context, "4 Hz", 18, AppUi.TEXT);
+        strobeFrequencyValue.setTypeface(null, Typeface.BOLD);
+        frequencyHeader.addView(strobeFrequencyValue);
+        strobeFrequency.addView(frequencyHeader);
+        strobeFrequencySlider = new UiSlider(context);
+        strobeFrequencySlider.setRange(LightingProtocol.MIN_STROBE_HZ, LightingProtocol.MAX_STROBE_HZ);
+        strobeFrequencySlider.setOnValueChangedListener(value -> {
+            strobeHz = Math.round(value);
+            strobeFrequencySlider.setValue(strobeHz);
+            refreshStrobeFrequency();
+        });
+        strobeFrequency.addView(strobeFrequencySlider, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+        LinearLayout.LayoutParams frequencyLp = full(ViewGroup.LayoutParams.WRAP_CONTENT);
+        frequencyLp.topMargin = dp(10);
+        body.addView(strobeFrequency, frequencyLp);
+        colors = new LightingColorPanel(context, base.rgb(), "颜色1");
         LinearLayout.LayoutParams colorsLp = full(ViewGroup.LayoutParams.WRAP_CONTENT);
         colorsLp.topMargin = dp(24);
         body.addView(colors, colorsLp);
-        TextView note = AppUi.text(context, zone == LightingProtocol.RUNNING
+        secondColors = new LightingColorPanel(context, base.secondRgb(), "颜色2");
+        LinearLayout.LayoutParams secondColorsLp = full(ViewGroup.LayoutParams.WRAP_CONTENT);
+        secondColorsLp.topMargin = dp(18);
+        body.addView(secondColors, secondColorsLp);
+        for (int i = 0; i < modes.length; i++) {
+            final int selected = i;
+            modes[i].setOnClickListener(v -> {
+                if (busy) return;
+                if (selected == LightingProtocol.ALTERNATING) {
+                    try {
+                        if (colors.selectedColor() == secondColors.selectedColor()) {
+                            secondColors.setColor(LightingProtocol.distinctSecondColor(
+                                    zone, colors.selectedColor()));
+                        }
+                    } catch (IllegalArgumentException ignored) { }
+                }
+                baseMode = selected;
+                refreshSelection();
+            });
+        }
+        effectHint = AppUi.text(context, zone == LightingProtocol.RUNNING
                 ? "常亮沿用原厂功率变色；动画保持所选颜色。" : "黑色关闭本组灯光。", 11, AppUi.MUTED);
-        note.setPadding(0, dp(10), 0, dp(4));
-        body.addView(note);
+        effectHint.setPadding(0, dp(10), 0, dp(4));
+        body.addView(effectHint);
         if (zone == LightingProtocol.RUNNING) {
             LinearLayout rule = new LinearLayout(context);
             rule.setGravity(Gravity.CENTER_VERTICAL);
             rule.setPadding(dp(16), 0, dp(12), 0);
             rule.setBackground(AppUi.shape(context, AppUi.SURFACE, 0, 18));
-            rule.addView(AppUi.text(context, "功率爆闪", 15, AppUi.TEXT), new LinearLayout.LayoutParams(0, dp(58), 1));
+            rule.addView(AppUi.text(context, "功率触发灯效", 15, AppUi.TEXT), new LinearLayout.LayoutParams(0, dp(58), 1));
             rule.addView(new UiIconView(context, "chevron", AppUi.MUTED), new LinearLayout.LayoutParams(dp(26), dp(26)));
             rule.setOnClickListener(v -> { if (!busy) { dismiss(); actions.openPowerPeak(); } });
             AppMotion.pressFeedback(rule);
@@ -113,7 +158,9 @@ final class LightingEditorDialog extends Dialog {
             if (busy) return;
             LightingProtocol.State value = LightingProtocol.defaultState(zone);
             baseMode = value.mode;
+            strobeHz = value.strobeHz;
             colors.setColor(value.rgb());
+            secondColors.setColor(value.secondRgb());
             refreshSelection();
             sendBase();
         });
@@ -145,19 +192,38 @@ final class LightingEditorDialog extends Dialog {
             modes[i].setSelected(selected);
             if (changed && modes[i].isLaidOut()) AppMotion.selectionFeedback(modes[i]);
         }
+        boolean alternating = baseMode == LightingProtocol.ALTERNATING;
+        boolean rainbow = baseMode == LightingProtocol.RAINBOW;
+        colors.setLabel(alternating ? "颜色1" : "颜色");
+        secondColors.setLabel("颜色2");
+        colors.setVisibility(rainbow ? View.GONE : View.VISIBLE);
+        secondColors.setVisibility(alternating ? View.VISIBLE : View.GONE);
+        strobeFrequency.setVisibility(baseMode == LightingProtocol.STROBE ? View.VISIBLE : View.GONE);
+        refreshStrobeFrequency();
+        effectHint.setText(rainbow ? "自动循环变色。" : zone == LightingProtocol.RUNNING
+                ? "常亮沿用原厂功率变色；动画保持所选颜色。" : "黑色关闭本组灯光。");
     }
 
     private void sendBase() {
         try {
             int color = colors.selectedColor();
+            int secondColor = secondColors.selectedColor();
+            if (baseMode == LightingProtocol.ALTERNATING && color == secondColor) {
+                secondColor = LightingProtocol.distinctSecondColor(zone, color);
+                secondColors.setColor(secondColor);
+            }
             setBusy(true);
-            actions.applyBase(new LightingProtocol.State(zone, baseMode, Color.red(color), Color.green(color), Color.blue(color)))
+            actions.applyBase(new LightingProtocol.State(zone, baseMode,
+                    Color.red(color), Color.green(color), Color.blue(color),
+                    Color.red(secondColor), Color.green(secondColor), Color.blue(secondColor), strobeHz))
                     .whenComplete((settings, error) -> message.post(() -> {
                         setBusy(false);
                         if (error != null) { fail(error); return; }
                         LightingProtocol.State state = settings.state(zone);
                         baseMode = state.mode;
+                        strobeHz = state.strobeHz;
                         colors.setColor(state.rgb());
+                        secondColors.setColor(state.secondRgb());
                         message.setText("已应用");
                         refreshSelection();
                     }));
@@ -173,6 +239,8 @@ final class LightingEditorDialog extends Dialog {
         busy = value;
         setCancelable(!value);
         colors.setEnabled(!value);
+        secondColors.setEnabled(!value);
+        strobeFrequencySlider.setEnabled(!value);
         defaults.setEnabled(!value);
         apply.setEnabled(!value);
         apply.setAlpha(value ? .45f : 1f);
@@ -182,6 +250,10 @@ final class LightingEditorDialog extends Dialog {
 
     private LinearLayout.LayoutParams full(int height) {
         return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height < 0 ? height : dp(height));
+    }
+    private void refreshStrobeFrequency() {
+        strobeFrequencyValue.setText(strobeHz + " Hz");
+        strobeFrequencySlider.setValue(strobeHz);
     }
     private int dp(float value) { return AppUi.dp(getContext(), value); }
 }

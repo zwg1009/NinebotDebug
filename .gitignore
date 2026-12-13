@@ -20,10 +20,6 @@ keystore.properties
 app/src/main/assets/*.bin
 !app/src/main/assets/DIS_WMDLB25FKA0960_v601_blueEncrypt.bin
 !app/src/main/assets/DIS_WMDLB25FKA0960_v601_speed.bin
-!app/src/main/assets/DIS_WMDLB25FKA0960_v601_time_voltage_v1_blueEncrypt.bin
-!app/src/main/assets/DIS_WMDLB25FKA0960_v601_time_voltage_v2_index33_blueEncrypt.bin
-!app/src/main/assets/DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v1_blueEncrypt.bin
-!app/src/main/assets/DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v2_index33_blueEncrypt.bin
 !app/src/main/assets/MZ3_30_original.bin
 !app/src/main/assets/MZ3_30_speed.bin
 !app/src/main/assets/MZ3_30_speed_toggle.bin
@@ -36,6 +32,10 @@ app/src/main/assets/*.bin
 !app/src/main/assets/MZMAX2025_DIS_candidate.bin
 !app/src/main/assets/TFT_Z019CYX25E8C8297_v341_blueEncrypt.bin
 !app/src/main/assets/DIS_v601_v4_Lighting_BLE_v7_blueEncrypt.bin
+!app/src/main/assets/DIS_v601_v4_Lighting_BLE_v12_DisplayFix_blueEncrypt.bin
+!app/src/main/assets/DIS_v601_v4_Lighting_BLE_v8_Alternating_blueEncrypt.bin
+!app/src/main/assets/DIS_v601_v4_Lighting_BLE_v9_Rainbow_blueEncrypt.bin
+!app/src/main/assets/DIS_v601_v4_Lighting_BLE_v10_Rainbow_Strobe_blueEncrypt.bin
 !app/src/main/assets/FZ330_DIS_61358_stock.bin
 !app/src/main/assets/FZ330_DIS_61358_speed_v4.bin
 !app/src/main/assets/CZ90_DIS_v1323_stock.bin
@@ -43,6 +43,9 @@ app/src/main/assets/*.bin
 !app/src/main/assets/NZMIX_DIS_v314_displayv4.bin
 !app/src/main/assets/NZMIX_DIS_v318_stock.bin
 !app/src/main/assets/F90M_DIS_v2_5_11_speed.bin
+!app/src/main/assets/FZ3_110_DIS_v14_1_11_stock.bin
+!app/src/main/assets/FZ3_110_DIS_v14_1_11_speed.bin
+!app/src/main/assets/TFT_Z019CYX25E8C8297_v341_power_panel_v17_blueEncrypt.bin
 firmware/
 
 # Runtime and diagnostics

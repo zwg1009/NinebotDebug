@@ -354,6 +354,62 @@ final class VehicleBleClient {
         return exchangePowerPeak(null, true);
     }
 
+    CompletableFuture<Boolean> readDisplayCap() {
+        return exchangeDisplayCap(null);
+    }
+
+    CompletableFuture<Boolean> setDisplayCap(boolean enabled) {
+        return exchangeDisplayCap(enabled);
+    }
+
+    private synchronized CompletableFuture<Boolean> exchangeDisplayCap(Boolean enabled) {
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+        if (!authenticated || otaInProgress || pending != null) {
+            result.completeExceptionally(new IllegalStateException(!authenticated
+                    ? "请先完成车辆认证" : "请等待当前操作完成"));
+            return result;
+        }
+        otaInProgress = true;
+        Pending firstRequest;
+        try {
+            firstRequest = newPending(DisplayCapProtocol::isReply, 2000, false, false);
+        } catch (Throwable error) {
+            otaInProgress = false;
+            result.completeExceptionally(error);
+            return result;
+        }
+        Thread thread = new Thread(() -> {
+            Pending request = firstRequest;
+            try {
+                sendEncryptedRequest(enabled == null ? DisplayCapProtocol.readRequest()
+                        : DisplayCapProtocol.setRequest(enabled), request);
+                boolean actual = DisplayCapProtocol.readEnabled(request.future.get());
+                if (enabled != null) {
+                    if (actual != enabled) throw new IllegalStateException("仪表显示修复写入未确认");
+                    // Read independently after the write ACK before updating the visible state.
+                    synchronized (VehicleBleClient.this) {
+                        if (!authenticated || gatt != firstRequest.connection) {
+                            throw new IllegalStateException("蓝牙连接已改变，请重新读取");
+                        }
+                        request = newPending(DisplayCapProtocol::isReply, 2000, false, false);
+                    }
+                    sendEncryptedRequest(DisplayCapProtocol.readRequest(), request);
+                    actual = DisplayCapProtocol.readEnabled(request.future.get());
+                    if (actual != enabled) throw new IllegalStateException("仪表显示修复读取与写入不一致");
+                }
+                releaseRequestBusy(request);
+                result.complete(actual);
+            } catch (Throwable error) {
+                completeExceptionally(request, error);
+                releaseRequestBusy(request);
+                result.completeExceptionally(error);
+            }
+        }, "dis-display-cap");
+        thread.setDaemon(true);
+        thread.start();
+        return result;
+    }
+
     private CompletableFuture<PowerPeakProtocol.Snapshot> exchangePowerPeak(
             PowerPeakProtocol.Settings settings, boolean clearPeak) {
         CompletableFuture<PowerPeakProtocol.Snapshot> result = new CompletableFuture<>();

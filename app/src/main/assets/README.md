@@ -9,11 +9,7 @@ confirming that the model, board target and hash are correct.
 ```text
 DIS_WMDLB25FKA0960_v601_blueEncrypt.bin
 DIS_WMDLB25FKA0960_v601_speed.bin
-DIS_WMDLB25FKA0960_v601_time_voltage_v1_blueEncrypt.bin
-DIS_WMDLB25FKA0960_v601_time_voltage_v2_index33_blueEncrypt.bin
-DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v1_blueEncrypt.bin
-DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v2_index33_blueEncrypt.bin
-DIS_v601_v4_Lighting_BLE_v7_blueEncrypt.bin
+DIS_v601_v4_Lighting_BLE_v12_DisplayFix_blueEncrypt.bin
 MZ3_30_original.bin
 MZ3_30_speed.bin
 MZ3_30_speed_toggle.bin
@@ -21,12 +17,15 @@ MZ3_30_TFT_v607_stock.bin
 MZ3_30_TFT_v607_egg.bin
 FZ330_DIS_61358_stock.bin
 FZ330_DIS_61358_speed_v4.bin
+FZ3_110_DIS_v14_1_11_stock.bin
+FZ3_110_DIS_v14_1_11_speed.bin
 MMAX2_110P_stock.bin
 MMAX2_110P_speed.bin
 MZMIX25_stock.bin
 MZMIX25_speed.bin
 MZMAX2025_DIS_candidate.bin
 TFT_Z019CYX25E8C8297_v341_blueEncrypt.bin
+TFT_Z019CYX25E8C8297_v341_power_panel_v17_blueEncrypt.bin
 F2Z_110MAX_TFT_v342.bin
 F2Z_DIS_v865_stock.bin
 F2Z_DIS_v865_rescue.bin
@@ -38,21 +37,6 @@ CZ90_DIS_v1323_speed.bin
 NZMIX_DIS_v314_displayv4.bin
 NZMIX_DIS_v318_stock.bin
 F90M_DIS_v2_5_11_speed.bin
-```
-
-Time-voltage variants:
-
-```text
-V1: DIS property 0xB1
-V2: DIS property 0x33, matching the protector-board voltage
-```
-
-```text
-9374BE930B5C176270A3C2E0001A9FBFE8B1AC5095C890A1DB170822BEAF23E5
-  DIS_WMDLB25FKA0960_v601_time_voltage_v2_index33_blueEncrypt.bin
-
-EEFCB3C7A4A13F295E041A79B0FF09AC0CC434E37A0F8DB7102446C5AE1C74DC
-  DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v2_index33_blueEncrypt.bin
 ```
 
 The SHA-256 constants used by the application are defined in
@@ -147,8 +131,16 @@ still read the exact filenames above from this directory.
 
 The removed boot-animation packages are intentionally not included.
 
-The MZMIX2024 lighting button uses `DIS_v601_v4_Lighting_BLE_v7_blueEncrypt.bin`
-(392968 bytes), SHA-256 `86c6906a5bc358d158902eb5a68ec6f907bdede15a8ec4c1679dd892b9a1691f`.
+The MZMIX2024 lighting button uses `DIS_v601_v4_Lighting_BLE_v12_DisplayFix_blueEncrypt.bin`
+(392968 bytes; SHA-256 `7478532c51c43a8bd57964f1f51de03bf58fbbbdc72ef06936a63b15ad061f46`).
+It keeps rainbow mode, alternates running-light colors globally, and supports a
+1–10 Hz strobe rate for P, running-light, and power-trigger effects.
+
+F7 v2 enables the display fix: ON removes the 25 km/h cap and OFF applies it
+before unit conversion. It starts off, uses RAM only, and resets to off on every
+firmware restart. Version 1 requests and replies are rejected. The app reads the
+actual state, requires the write ACK, and reads again before showing success.
+P descriptors and native vehicle speed-control code are preserved.
 
 The `FZ330` profile is selected automatically for vehicle code `36DC`.
 Its two DIS assets are unchanged copies of the files supplied by 兵尐:
@@ -169,6 +161,26 @@ FZ330 TFT v2.5.15 stock OTA image is byte-for-byte identical to
 FZ330 profile reuses this payload instead of bundling a duplicate file. It is
 available as a stock TFT restore; it has not been tested by flashing an FZ330.
 FZ330 has no voltage-display or MZMIX2024 lighting image.
+
+The `Fz3 110` profile is selected automatically for vehicle code `36DB`.
+Its DIS pair is based on the official cloud OTA image v14.1.11 (`RAW 24X03`,
+internal build `15.15.6353`):
+
+```text
+FZ3_110_DIS_v14_1_11_stock.bin (412776 bytes)
+  SHA-256: 6517df9504977b51fd071415f57978ce337fef766abdae7f0cdf4d25277c25d4
+
+FZ3_110_DIS_v14_1_11_speed.bin (412776 bytes)
+  SHA-256: 50e9ca9994b63bfc79838fe1b64b61970be5cf5f5dddf9264849f0616ccc720e
+```
+
+`FZ3_110_DIS_v14_1_11_speed.bin` applies the same 4-byte display-limit branch
+patch (`ble.w -> b.w` at image offset `0x023556` and `ble -> b` at `0x023648`,
+bypassing the 25.099 km/h display clamp) as `FZ330_DIS_61358_speed_v4.bin`,
+updates the `RAW` image CRC-32 (`0x7b4f1eb2 -> 0xd3c6bb5b`), and has been
+verified on a `36DB` vehicle. Fz3 110 cloud TFT v607 is byte-for-byte identical
+to `MZ3_30_TFT_v607_stock.bin` and reuses that shared asset without duplicating
+it. Fz3 110 has no voltage-display or MZMIX2024 lighting image.
 
 The `Cz90` profile is selected automatically for vehicle code `0MDA`.
 Its two DIS assets are unchanged copies of the files supplied by LINGSHINs
@@ -216,3 +228,19 @@ provided as `F90M_DIS_V2_5_11.bin`. It is bundled byte-for-byte under the name
 matching stock DIS image was provided, so the profile has no built-in stock
 restore option. Container checksum validation passed, but target-board and OTA
 compatibility have not been confirmed by a vehicle flash.
+
+
+The MZMIX2024 TFT v341 POWER panel v17 package is exposed only for the MZMIX2024
+profile:
+
+```text
+TFT_Z019CYX25E8C8297_v341_power_panel_v17_blueEncrypt.bin
+  1796400 bytes
+  SHA-256: 5d0d1864988425474c3e712601915f7e7b07e0c43cdfce8267c58a31862a8310
+```
+
+It displays voltage, current, and power. The current value is derived from the
+signed power reading and voltage, so its accuracy depends on synchronized
+telemetry. TEA checksum and RAW4TFT container-length checks pass. The supplied
+test report covers emulator-based display and simulated communications. Cold
+boot, vehicle communications, and real current accuracy have not been tested.

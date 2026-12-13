@@ -10,21 +10,23 @@ public final class LightingProtocolVectors {
     public static void main(String[] args) {
         LightingProtocol.Settings settings = LightingProtocol.defaults();
         add("read-defaults", LightingProtocol.readRequest(), settings);
-        for (int pMode = 0; pMode < 3; pMode++) {
-            for (int dMode = 0; dMode < 3; dMode++) {
+        for (int pMode = 0; pMode <= LightingProtocol.RAINBOW; pMode++) {
+            for (int dMode = 0; dMode <= LightingProtocol.RAINBOW; dMode++) {
                 settings = new LightingProtocol.Settings(
-                        new LightingProtocol.State(0, pMode, 17 + pMode, 0, 255),
-                        new LightingProtocol.State(1, dMode, 255, 31 + dMode, 128));
+                        new LightingProtocol.State(0, pMode, 17 + pMode, 0, 255,
+                                80 + pMode, 90 + pMode, 100 + pMode),
+                        new LightingProtocol.State(1, dMode, 255, 31 + dMode, 128,
+                                32 + dMode, 64 + dMode, 96 + dMode));
                 add("write-" + pMode + "-" + dMode,
                         LightingProtocol.setRequest(settings), settings);
                 add("read-" + pMode + "-" + dMode, LightingProtocol.readRequest(), settings);
             }
         }
-        settings = settings.with(new LightingProtocol.State(0, 1, 200, 125, 50));
+        settings = settings.with(new LightingProtocol.State(0, 1, 200, 125, 50, 17, 34, 51));
         add("parking-only-preserves-running", LightingProtocol.setRequest(settings), settings);
         settings = settings.with(LightingProtocol.defaultState(1));
         add("running-reset-preserves-parking", LightingProtocol.setRequest(settings), settings);
-        settings = settings.with(new LightingProtocol.State(1, 2, 55, 66, 77));
+        settings = settings.with(new LightingProtocol.State(1, 2, 55, 66, 77, 88, 99, 111));
         add("running-only-preserves-parking", LightingProtocol.setRequest(settings), settings);
         settings = settings.with(LightingProtocol.defaultState(0));
         add("parking-reset-preserves-running", LightingProtocol.setRequest(settings), settings);

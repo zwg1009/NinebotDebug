@@ -25,14 +25,19 @@ import java.util.Locale;
 final class LightingColorPanel extends LinearLayout {
     private final ColorField field;
     private final TextView preview;
+    private final TextView heading;
     private final EditText hex;
     private final TextView error;
     private boolean updating;
 
     LightingColorPanel(Context context, int initialColor) {
+        this(context, initialColor, "颜色");
+    }
+
+    LightingColorPanel(Context context, int initialColor, String label) {
         super(context);
         setOrientation(VERTICAL);
-        TextView heading = AppUi.text(context, "颜色", 13, AppUi.MUTED);
+        heading = AppUi.text(context, label, 13, AppUi.MUTED);
         addView(heading);
         preview = new TextView(context);
         preview.setGravity(Gravity.CENTER);
@@ -41,12 +46,12 @@ final class LightingColorPanel extends LinearLayout {
         LinearLayout inputRow = new LinearLayout(context);
         inputRow.setGravity(Gravity.CENTER_VERTICAL);
         inputRow.addView(preview, new LayoutParams(dp(52), dp(52)));
-        TextView label = new TextView(context);
-        label.setText("#");
-        label.setTextColor(AppUi.MUTED);
-        label.setTextSize(18);
-        label.setPadding(dp(12), 0, dp(8), 0);
-        inputRow.addView(label);
+        TextView hash = new TextView(context);
+        hash.setText("#");
+        hash.setTextColor(AppUi.MUTED);
+        hash.setTextSize(18);
+        hash.setPadding(dp(12), 0, dp(8), 0);
+        inputRow.addView(hash);
         hex = new EditText(context);
         hex.setSingleLine(true);
         hex.setTextColor(AppUi.TEXT);
@@ -108,6 +113,10 @@ final class LightingColorPanel extends LinearLayout {
     void setColor(int color) {
         field.setColor(color);
         updateText(color);
+    }
+
+    void setLabel(String label) {
+        heading.setText(label);
     }
 
     @Override public void setEnabled(boolean enabled) {

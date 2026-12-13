@@ -2,6 +2,13 @@ package com.reawork.tftpatcher;
 
 public final class PBreathProtocolSelfTest {
     public static void main(String[] args) {
+        require(PBreathFirmware.ASSET.equals(
+                "DIS_v601_v4_Lighting_BLE_v12_DisplayFix_blueEncrypt.bin"),
+                "embedded DIS asset name");
+        require(PBreathFirmware.SHA256.equals(
+                "7478532c51c43a8bd57964f1f51de03bf58fbbbdc72ef06936a63b15ad061f46"),
+                "embedded DIS asset checksum");
+        require(PBreathFirmware.SIZE == 392968, "embedded DIS asset size");
         equal("5AA5043E0170F0FF69B4A5", PBreathProtocol.setRequest(255, 105, 180));
         equal("5AA5043E0170F000000000", PBreathProtocol.resetRequest());
         equal("5AA5003E0170F0", PBreathProtocol.readRequest());
@@ -16,7 +23,7 @@ public final class PBreathProtocolSelfTest {
         require(!PBreathProtocol.isReply(hex("5AA503013E71F0FF69B4")), "wrong length");
         expectRangeError(-1, 0, 0);
         expectRangeError(0, 256, 0);
-        System.out.println("PBreathProtocolSelfTest PASS (12 assertions)");
+        System.out.println("PBreathProtocolSelfTest PASS (15 assertions)");
     }
 
     private static void expectRangeError(int red, int green, int blue) {

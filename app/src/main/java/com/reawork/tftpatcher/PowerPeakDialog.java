@@ -30,12 +30,18 @@ final class PowerPeakDialog extends Dialog {
     private final Actions actions;
     private final PowerDiagnosticPoller<PowerPeakProtocol.Snapshot> poller;
     private final TextView percent, readout, state, message, toggle, enabledChoice, threshold;
+    private final TextView[] modeChoices = new TextView[5];
     private final UiSlider thresholdSlider;
-    private final LightingColorPanel colors;
+    private final UiSlider strobeFrequencySlider;
+    private final TextView strobeFrequencyValue;
+    private final LinearLayout strobeFrequency;
+    private final LightingColorPanel leftColors, rightColors;
     private final List<TextView> controls = new ArrayList<>();
     private boolean busy, dismissed, connected = true;
     private boolean editedEnabled;
     private int editedThreshold;
+    private int editedMode;
+    private int editedStrobeHz;
     private long lastResponse;
 
     private final Runnable ageRefresh = new Runnable() {
@@ -54,6 +60,8 @@ final class PowerPeakDialog extends Dialog {
         this.actions = actions;
         editedEnabled = initial.settings.enabled;
         editedThreshold = initial.settings.thresholdPercent;
+        editedMode = initial.settings.mode;
+        editedStrobeHz = initial.settings.strobeHz;
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout root = AppUi.column(context);
         root.setBackgroundColor(AppUi.BG);
@@ -65,7 +73,7 @@ final class PowerPeakDialog extends Dialog {
         back.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         back.setOnClickListener(v -> dismiss());
         header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(52)));
-        TextView title = AppUi.text(context, "功率爆闪", 21, AppUi.TEXT);
+        TextView title = AppUi.text(context, "功率动画", 21, AppUi.TEXT);
         title.setTypeface(null, Typeface.BOLD);
         title.setGravity(Gravity.CENTER_VERTICAL);
         title.setPadding(dp(8), 0, 0, 0);
@@ -93,7 +101,7 @@ final class PowerPeakDialog extends Dialog {
 
         LinearLayout enabledRow = new LinearLayout(context);
         enabledRow.setGravity(Gravity.CENTER_VERTICAL);
-        enabledRow.addView(AppUi.text(context, "启用功率爆闪", 15, AppUi.TEXT), new LinearLayout.LayoutParams(0, dp(64), 1));
+        enabledRow.addView(AppUi.text(context, "启用功率灯效", 15, AppUi.TEXT), new LinearLayout.LayoutParams(0, dp(64), 1));
         enabledChoice = AppUi.button(context, "", false);
         controls.add(enabledChoice);
         enabledRow.addView(enabledChoice, new LinearLayout.LayoutParams(dp(84), dp(44)));
@@ -131,11 +139,66 @@ final class PowerPeakDialog extends Dialog {
         body.addView(sliderRow);
         minus.setOnClickListener(v -> adjustThreshold(-1));
         plus.setOnClickListener(v -> adjustThreshold(1));
-        TextView ruleHint = AppUi.text(context, "超过时闪烁，回落后恢复普通灯。", 11, AppUi.MUTED);
+        TextView ruleHint = AppUi.text(context, "超过阈值时使用以下灯效，回落后恢复行车灯设置。", 11, AppUi.MUTED);
         ruleHint.setPadding(0, dp(5), 0, dp(22));
         body.addView(ruleHint);
-        colors = new LightingColorPanel(context, initial.settings.rgb());
-        body.addView(colors);
+        LinearLayout modes = new LinearLayout(context);
+        modes.setPadding(dp(4), dp(4), dp(4), dp(4));
+        modes.setBackground(AppUi.shape(context, AppUi.SURFACE, 0, 18));
+        String[] labels = {"常亮", "爆闪", "呼吸", "交替", "彩虹"};
+        for (int i = 0; i < modeChoices.length; i++) {
+            modeChoices[i] = AppUi.button(context, labels[i], false);
+            modeChoices[i].setPadding(dp(4), dp(8), dp(4), dp(8));
+            modeChoices[i].setTextSize(13);
+            modeChoices[i].setSingleLine(true);
+            controls.add(modeChoices[i]);
+            modes.addView(modeChoices[i], new LinearLayout.LayoutParams(0, dp(46), 1));
+        }
+        body.addView(modes, spaced(54, 0));
+        strobeFrequency = AppUi.column(context);
+        LinearLayout frequencyHeader = new LinearLayout(context);
+        frequencyHeader.setGravity(Gravity.CENTER_VERTICAL);
+        frequencyHeader.addView(AppUi.text(context, "爆闪频率", 13, AppUi.MUTED),
+                new LinearLayout.LayoutParams(0, dp(40), 1));
+        strobeFrequencyValue = AppUi.text(context, editedStrobeHz + " Hz", 18, AppUi.TEXT);
+        strobeFrequencyValue.setTypeface(null, Typeface.BOLD);
+        frequencyHeader.addView(strobeFrequencyValue);
+        strobeFrequency.addView(frequencyHeader);
+        strobeFrequencySlider = new UiSlider(context);
+        strobeFrequencySlider.setRange(LightingProtocol.MIN_STROBE_HZ, LightingProtocol.MAX_STROBE_HZ);
+        strobeFrequencySlider.setOnValueChangedListener(value -> {
+            editedStrobeHz = Math.round(value);
+            strobeFrequencySlider.setValue(editedStrobeHz);
+            refreshStrobeFrequency();
+        });
+        strobeFrequency.addView(strobeFrequencySlider, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+        LinearLayout.LayoutParams frequencyLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        frequencyLp.topMargin = dp(8);
+        body.addView(strobeFrequency, frequencyLp);
+        leftColors = new LightingColorPanel(context, initial.settings.rgb(), "颜色1");
+        body.addView(leftColors);
+        rightColors = new LightingColorPanel(context, initial.settings.secondRgb(), "颜色2");
+        LinearLayout.LayoutParams rightColorsLp = full(ViewGroup.LayoutParams.WRAP_CONTENT);
+        rightColorsLp.topMargin = dp(18);
+        body.addView(rightColors, rightColorsLp);
+        for (int i = 0; i < modeChoices.length; i++) {
+            final int selected = i;
+            modeChoices[i].setOnClickListener(v -> {
+                if (busy || !connected) return;
+                if (selected == PowerPeakProtocol.ALTERNATING) {
+                    try {
+                        if (leftColors.selectedColor() == rightColors.selectedColor()) {
+                            rightColors.setColor(LightingProtocol.distinctSecondColor(
+                                    LightingProtocol.RUNNING, leftColors.selectedColor()));
+                        }
+                    } catch (IllegalArgumentException ignored) { }
+                }
+                editedMode = selected;
+                refreshModeChoices();
+            });
+        }
 
         LinearLayout details = AppUi.column(context);
         details.setVisibility(View.GONE);
@@ -235,9 +298,13 @@ final class PowerPeakDialog extends Dialog {
         if (updateEditor) {
             editedEnabled = sample.settings.enabled;
             editedThreshold = sample.settings.thresholdPercent;
+            editedMode = sample.settings.mode;
+            editedStrobeHz = sample.settings.strobeHz;
             refreshEnabledChoice();
             refreshThreshold();
-            colors.setColor(sample.settings.rgb());
+            leftColors.setColor(sample.settings.rgb());
+            rightColors.setColor(sample.settings.secondRgb());
+            refreshModeChoices();
         }
     }
 
@@ -255,11 +322,35 @@ final class PowerPeakDialog extends Dialog {
         thresholdSlider.setValue(editedThreshold);
     }
 
+    private void refreshModeChoices() {
+        for (int i = 0; i < modeChoices.length; i++) {
+            boolean selected = editedMode == i;
+            boolean changed = modeChoices[i].isSelected() != selected;
+            modeChoices[i].setTextColor(selected ? AppUi.INK : AppUi.MUTED);
+            modeChoices[i].setBackground(AppUi.shape(getContext(), selected ? AppUi.ACCENT : AppUi.SURFACE, 0, 14));
+            modeChoices[i].setSelected(selected);
+            if (changed && modeChoices[i].isLaidOut()) AppMotion.selectionFeedback(modeChoices[i]);
+        }
+        leftColors.setLabel(editedMode == PowerPeakProtocol.ALTERNATING ? "颜色1" : "颜色");
+        rightColors.setLabel("颜色2");
+        leftColors.setVisibility(editedMode == PowerPeakProtocol.RAINBOW ? View.GONE : View.VISIBLE);
+        rightColors.setVisibility(editedMode == PowerPeakProtocol.ALTERNATING ? View.VISIBLE : View.GONE);
+        strobeFrequency.setVisibility(editedMode == PowerPeakProtocol.STROBE ? View.VISIBLE : View.GONE);
+        refreshStrobeFrequency();
+    }
+
     private void applyEdited() {
         if (busy || !connected) return;
         try {
-            int color = colors.selectedColor();
-            PowerPeakProtocol.Settings settings = new PowerPeakProtocol.Settings(editedEnabled, editedThreshold, Color.red(color), Color.green(color), Color.blue(color));
+            int color = leftColors.selectedColor();
+            int secondColor = rightColors.selectedColor();
+            if (editedMode == PowerPeakProtocol.ALTERNATING && color == secondColor) {
+                secondColor = LightingProtocol.distinctSecondColor(LightingProtocol.RUNNING, color);
+                rightColors.setColor(secondColor);
+            }
+            PowerPeakProtocol.Settings settings = new PowerPeakProtocol.Settings(editedEnabled,
+                    editedThreshold, editedMode, Color.red(color), Color.green(color), Color.blue(color),
+                    Color.red(secondColor), Color.green(secondColor), Color.blue(secondColor), editedStrobeHz);
             exclusive(() -> actions.apply(settings), true, "已应用");
         } catch (IllegalArgumentException error) { message.setText(safeMessage(error)); }
     }
@@ -293,7 +384,9 @@ final class PowerPeakDialog extends Dialog {
             control.setAlpha(value || !connected ? .4f : 1f);
         }
         thresholdSlider.setEnabled(!value && connected);
-        colors.setEnabled(!value && connected);
+        strobeFrequencySlider.setEnabled(!value && connected);
+        leftColors.setEnabled(!value && connected);
+        rightColors.setEnabled(!value && connected);
         toggle.setEnabled(!value && connected);
     }
 
@@ -301,6 +394,10 @@ final class PowerPeakDialog extends Dialog {
         if (busy || !connected) return;
         editedThreshold = Math.max(0, Math.min(100, editedThreshold + delta));
         refreshThreshold();
+    }
+    private void refreshStrobeFrequency() {
+        strobeFrequencyValue.setText(editedStrobeHz + " Hz");
+        strobeFrequencySlider.setValue(editedStrobeHz);
     }
     private String safeMessage(Throwable error) {
         while (error.getCause() != null) error = error.getCause();

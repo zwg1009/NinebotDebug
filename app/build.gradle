@@ -16,8 +16,8 @@ android {
         applicationId "com.reawork.tftpatcher"
         minSdk 26
         targetSdk 34
-        versionCode 76
-        versionName "2.8.4"
+        versionCode 77
+        versionName "2.8.5"
     }
 
     signingConfigs {
@@ -51,6 +51,6 @@ android {
     }
 
     androidResources {
-        ignoreAssetsPattern "*.md"
+        ignoreAssetsPattern "*.md:TFT_Z019CYX25E8C8297_v341_voltage_native91_v14_blueEncrypt.bin:TFT_Z019CYX25E8C8297_v341_voltage_native91_v14_diag_blueEncrypt.bin"
     }
 }

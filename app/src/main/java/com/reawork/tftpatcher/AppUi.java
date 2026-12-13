@@ -52,7 +52,7 @@ final class AppUi {
         LinearLayout view = column(context);
         int inset = dp(context, 20);
         view.setPadding(inset, inset, inset, inset);
-        view.setBackground(shape(context, SURFACE, 0, 22));
+        view.setBackground(shape(context, SURFACE, BORDER, 20));
         return view;
     }
 
