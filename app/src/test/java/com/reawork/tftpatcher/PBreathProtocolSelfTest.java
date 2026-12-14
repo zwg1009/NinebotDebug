@@ -3,10 +3,10 @@ package com.reawork.tftpatcher;
 public final class PBreathProtocolSelfTest {
     public static void main(String[] args) {
         require(PBreathFirmware.ASSET.equals(
-                "DIS_v601_v4_Lighting_BLE_v12_DisplayFix_blueEncrypt.bin"),
+                "DIS_v601_v4_Lighting_BLE_v13_SingleColorFix_blueEncrypt.bin"),
                 "embedded DIS asset name");
         require(PBreathFirmware.SHA256.equals(
-                "7478532c51c43a8bd57964f1f51de03bf58fbbbdc72ef06936a63b15ad061f46"),
+                "58ff2b11bd4efca6be15529f1f828cbf10e952f47a1343f65156444c5ab32dbb"),
                 "embedded DIS asset checksum");
         require(PBreathFirmware.SIZE == 392968, "embedded DIS asset size");
         equal("5AA5043E0170F0FF69B4A5", PBreathProtocol.setRequest(255, 105, 180));

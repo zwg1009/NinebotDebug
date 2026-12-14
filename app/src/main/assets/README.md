@@ -9,7 +9,7 @@ confirming that the model, board target and hash are correct.
 ```text
 DIS_WMDLB25FKA0960_v601_blueEncrypt.bin
 DIS_WMDLB25FKA0960_v601_speed.bin
-DIS_v601_v4_Lighting_BLE_v12_DisplayFix_blueEncrypt.bin
+DIS_v601_v4_Lighting_BLE_v13_SingleColorFix_blueEncrypt.bin
 MZ3_30_original.bin
 MZ3_30_speed.bin
 MZ3_30_speed_toggle.bin
@@ -21,6 +21,7 @@ FZ3_110_DIS_v14_1_11_stock.bin
 FZ3_110_DIS_v14_1_11_speed.bin
 MMAX2_110P_stock.bin
 MMAX2_110P_speed.bin
+MMAX110_MK2_stock.bin
 MZMIX25_stock.bin
 MZMIX25_speed.bin
 MZMAX2025_DIS_candidate.bin
@@ -86,9 +87,11 @@ directly, so it must not use the wrapped download as-is.
 `MZMAX2025_DIS_candidate.bin` is a third-party candidate, not a complete speed
 unlock image. Static review found one bypassed threshold branch, while another
 configuration limit remains. The app labels it as an untested candidate.
-`MMax110MK2.bin` decrypts to a `RAW D2X2FCT` image and passes its internal
-checksums. It is not bundled because this container alone does not establish
-the correct OTA board target or confirm device acceptance.
+The `MMax110MK2` profile (`2VDA`) routes the supplied DIS image through OTA for
+stock recovery using `MMAX110_MK2_stock.bin` (434656 bytes). Its SHA-256 is
+`ebfda3f868fcdd394e24c63cf28a8d69da78b1d9cd8ca5d5e1b7e5a50c9cbb86`.
+The separately named speed file has identical bytes, so the profile provides
+one stock recovery asset. On-vehicle validation of this recovery option is pending.
 
 65973F1858607D63F0A0F2E98580FCB1F835E1AFC5280C5BCFCAE788775ACFC1
   F2Z_110MAX_TFT_v342.bin
@@ -131,10 +134,12 @@ still read the exact filenames above from this directory.
 
 The removed boot-animation packages are intentionally not included.
 
-The MZMIX2024 lighting button uses `DIS_v601_v4_Lighting_BLE_v12_DisplayFix_blueEncrypt.bin`
-(392968 bytes; SHA-256 `7478532c51c43a8bd57964f1f51de03bf58fbbbdc72ef06936a63b15ad061f46`).
+The MZMIX2024 lighting button uses `DIS_v601_v4_Lighting_BLE_v13_SingleColorFix_blueEncrypt.bin`
+(392968 bytes; SHA-256 `58ff2b11bd4efca6be15529f1f828cbf10e952f47a1343f65156444c5ab32dbb`).
 It keeps rainbow mode, alternates running-light colors globally, and supports a
 1–10 Hz strobe rate for P, running-light, and power-trigger effects.
+Power-trigger single-color modes use the selected primary color for every
+running-light marker.
 
 F7 v2 enables the display fix: ON removes the 25 km/h cap and OFF applies it
 before unit conversion. It starts off, uses RAM only, and resets to off on every
