@@ -187,13 +187,20 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private static final String CZ90_DIS_SPEED_SHA256 =
             "657e0498c52c3b9372eb41b84afc8543b04ec82545c63aaaa23d6df0c9bae927";
     private static final int CZ90_DIS_ENCRYPTED_SIZE = 438024;
-    private static final String NZMIX_DIS_V318_STOCK_ASSET = "NZMIX_DIS_v318_stock.bin";
-    private static final String NZMIX_DIS_V318_STOCK_SHA256 =
-            "1e38af0528ecd3727ba160701afa93f089bee0ffbb3f7b97a86c382d15760cd5";
+    private static final String NZMIX_DIS_V314_STOCK_ASSET = "NZMIX_DIS_v314_stock.bin";
+    private static final String NZMIX_DIS_V314_STOCK_SHA256 =
+            "3ac421aebd2fadc6026a8daa559b51108f7b76c91d9940c55c7da5866c98d380";
     private static final String NZMIX_DIS_V314_DISPLAY_ASSET = "NZMIX_DIS_v314_displayv4.bin";
     private static final String NZMIX_DIS_V314_DISPLAY_SHA256 =
             "d074a84e0ce663bb2f620964222ac7c4d69b177df6d53a136374b70f42503d67";
+    private static final String NZMIX_DIS_BOOST_ASSET = "NZMIX_DIS_ThirdParty_PurpleStrobe.bin";
+    private static final String NZMIX_DIS_BOOST_SHA256 =
+            "6066979f355701cf663248c2269c828cb62013d2e1369154fe588c48b19c8747";
+    private static final String NZMIX_DIS_BOOST_LABEL = "加速紫色爆闪解25";
     private static final int NZMIX_DIS_SIZE = 102408;
+    private static final String F90M_DIS_STOCK_ASSET = "F90M_DIS_v2_5_11_stock.bin";
+    private static final String F90M_DIS_STOCK_SHA256 =
+            "f81b55eac73154d1d172dd04fd499adad5d2af99d95bb5639476117db5721e17";
     private static final String F90M_DIS_SPEED_ASSET = "F90M_DIS_v2_5_11_speed.bin";
     private static final String F90M_DIS_SPEED_SHA256 =
             "a55c25797249abb41282b1095c1d096d46562d8d8e8e663c3e4d99c56ea9a12c";
@@ -243,6 +250,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private Button disStockButton;
     private Button disSpeedButton;
     private Button disMz3ToggleButton;
+    private Button disNzMixBoostButton;
     private Button tftMz3EggButton;
     private Button disF2zRescueButton;
     private TextView thirdPartyNoticeView;
@@ -514,7 +522,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         operationModelView = AppUi.text(this, "当前方案 · " + selectedFirmware, 12, AppUi.MUTED);
         operationModelView.setPadding(dp(2), dp(10), 0, dp(12));
         root.addView(operationModelView);
-        pBreathFirmwareButton = createOperationButton("灯效固件 v13\nP 档与行车灯 · 可调爆闪");
+        pBreathFirmwareButton = createOperationButton("灯效固件 v14\nP 档与行车灯 · 可调爆闪");
         pBreathFirmwareButton.setEnabled(false);
         pBreathFirmwareButton.setOnClickListener(v -> confirmPBreathFirmwareOta());
         LinearLayout featured = AppUi.card(this);
@@ -538,6 +546,12 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         disSpeedButton.setEnabled(false);
         disSpeedButton.setOnClickListener(v -> confirmDisSpeedOta());
         addOperation(advanced, disSpeedButton, 0);
+        disNzMixBoostButton = createOperationButton(
+                "DIS · NZMIX\n" + NZMIX_DIS_BOOST_LABEL + " · 第三方用户上传");
+        disNzMixBoostButton.setVisibility(View.GONE);
+        disNzMixBoostButton.setEnabled(false);
+        disNzMixBoostButton.setOnClickListener(v -> confirmDisNzMixBoostOta());
+        addOperation(advanced, disNzMixBoostButton, 0);
         disMz3ToggleButton = createOperationButton("DIS · MZ3 30\n可控速度显示固件（默认不解锁）");
         disMz3ToggleButton.setVisibility(View.GONE);
         disMz3ToggleButton.setEnabled(false);
@@ -863,7 +877,6 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             group.setVisibility(FIRMWARE_MZMIX_V1.equals(selectedFirmware) ? View.VISIBLE : View.GONE);
         }
         boolean hasSpeedDis = hasDisSpeedFirmwareForSelection();
-        boolean hasStockDis = hasDisStockFirmwareForSelection();
         String operationProfile = operationProfileLabel();
         if (firmwareSelector != null) {
             firmwareSelector.setEnabled(!otaInProgress);
@@ -884,7 +897,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                     : isMzMax2025Profile()
                     ? "DIS · MZMAX2025\n候选显示分支 · 未测试"
                     : isNzMixProfile()
-                    ? "DIS · NZMIX\n第三方显示固件 · v3.14"
+                    ? "DIS · NZMIX\n第三方显示固件 · V1.3.14"
                     : isF90mProfile()
                     ? "DIS · F90M / 老款 FZMix\n解速固件 · v2.5.11"
                     : "DIS · " + operationProfile + "\n仅写入速度解锁");
@@ -894,6 +907,10 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                             && !otaInProgress
                             && !lightCommandInProgress
             );
+        }
+        if (disNzMixBoostButton != null) {
+            disNzMixBoostButton.setVisibility(isNzMixProfile() ? View.VISIBLE : View.GONE);
+            disNzMixBoostButton.setEnabled(canWriteNzMixBoost(client.isAuthenticated()));
         }
         if (disF2zRescueButton != null) {
             disF2zRescueButton.setVisibility(
@@ -929,16 +946,13 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             );
         }
         if (disStockButton != null) {
-            disStockButton.setText(hasStockDis
-                    ? (isNzMixProfile()
-                    ? "DIS · NZMIX\n恢复原厂固件 · v3.18"
-                    : "DIS · " + operationProfile + "\n恢复原厂固件")
+            disStockButton.setText(isNzMixProfile()
+                    ? "DIS · NZMIX\n恢复原厂固件 · V1.3.14"
                     : isF90mProfile()
-                    ? "DIS · F90M / 老款 FZMix\n暂无原厂固件"
-                    : "DIS · 仪表控制器\n暂无固件");
+                    ? "DIS · F90M / 老款 FZMix\n恢复原厂固件 · V2.5.11"
+                    : "DIS · " + operationProfile + "\n恢复原厂固件");
             disStockButton.setEnabled(
                     client.isAuthenticated()
-                            && hasStockDis
                             && !otaInProgress
                             && !lightCommandInProgress
             );
@@ -946,13 +960,13 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         if (thirdPartyNoticeView != null) {
             thirdPartyNoticeView.setText(isMzMax2025Profile()
                     ? "拾贰提供候选固件 · 未经实车验证"
-                    : isNzMixProfile()
-                    ? "Zeus 提供 · 第三方用户上传固件"
                     : isF90mProfile()
                     ? "第三方用户上传固件 · 暂无原厂固件"
                     : "第三方提供");
             thirdPartyNoticeView.setVisibility(
-                    isThirdPartySpeedProfile() ? View.VISIBLE : View.GONE
+                    isThirdPartySpeedProfile() && !isNzMixProfile()
+                            ? View.VISIBLE
+                            : View.GONE
             );
         }
         boolean hasTft = hasTftFirmwareForSelection();
@@ -1006,7 +1020,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             return "F90M / 老款 FZMix DIS v2.5.11";
         }
         if (isNzMixProfile()) {
-            return "NZMIX DIS v3.14 / v3.18";
+            return "NZMIX DIS V1.3.14";
         }
         if (isMzMax2025Profile()) {
             return "MZMAX2025 DIS v3.1.5";
@@ -1043,10 +1057,10 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
 
     private String stockAssetForSelection() {
         if (isF90mProfile()) {
-            throw new IllegalStateException("F90M / 老款 FZMix 暂无原厂 DIS 固件");
+            return F90M_DIS_STOCK_ASSET;
         }
         if (isNzMixProfile()) {
-            return NZMIX_DIS_V318_STOCK_ASSET;
+            return NZMIX_DIS_V314_STOCK_ASSET;
         }
         if (isMzMax2025Profile()) {
             return MZMIX25_STOCK_ASSET;
@@ -1086,10 +1100,10 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
 
     private String stockSha256ForSelection() {
         if (isF90mProfile()) {
-            throw new IllegalStateException("F90M / 老款 FZMix 暂无原厂 DIS 固件");
+            return F90M_DIS_STOCK_SHA256;
         }
         if (isNzMixProfile()) {
-            return NZMIX_DIS_V318_STOCK_SHA256;
+            return NZMIX_DIS_V314_STOCK_SHA256;
         }
         if (isMzMax2025Profile()) {
             return MZMIX25_STOCK_SHA256;
@@ -1320,8 +1334,8 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         return !isMmax110Mk2Profile();
     }
 
-    private boolean hasDisStockFirmwareForSelection() {
-        return !isF90mProfile();
+    private boolean canWriteNzMixBoost(boolean authenticated) {
+        return authenticated && isNzMixProfile() && !otaInProgress && !lightCommandInProgress;
     }
 
     private String tftAssetForSelection() {
@@ -1807,6 +1821,12 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 return "Cz90 DIS v1323 原厂";
             case CZ90_DIS_SPEED_SHA256:
                 return "Cz90 DIS v1323 显示解锁（第三方）";
+            case NZMIX_DIS_V314_STOCK_SHA256:
+                return "NZMIX DIS V1.3.14 原厂";
+            case NZMIX_DIS_BOOST_SHA256:
+                return "NZMIX DIS " + NZMIX_DIS_BOOST_LABEL + "（第三方用户上传）";
+            case F90M_DIS_STOCK_SHA256:
+                return "F90M DIS V2.5.11 原厂";
             case MMAX110_MK2_DIS_STOCK_SHA256:
                 return "MMax110MK2 DIS 原厂";
             default:
@@ -1875,10 +1895,6 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     }
 
     private void confirmDisStockOta() {
-        if (!hasDisStockFirmwareForSelection()) {
-            status("当前固件型号暂无原厂 DIS 固件。");
-            return;
-        }
         if (!client.isAuthenticated()) {
             status("请先完成车辆认证。");
             return;
@@ -1889,7 +1905,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         }
         String message = "目标：DIS 仪表控制器\n\n"
                 + (isNzMixProfile()
-                ? "Zeus 提供的第三方 NZMIX DIS v3.18 原厂固件。当前仅完成文件哈希校验，固件封装格式和目标板兼容性尚未确认。\n\n"
+                ? "NZMIX DIS V1.3.14 原厂固件由用户提供，尚未进行实车刷写验证。\n\n"
+                : isF90mProfile()
+                ? "F90M / 老款 FZMix DIS V2.5.11 原厂固件由用户提供，尚未进行实车刷写验证。\n\n"
                 : isMmax110Mk2Profile()
                 ? "MMax110MK2 DIS 原厂固件由用户提供，尚未进行实车刷写验证。\n\n"
                 : "")
@@ -1966,13 +1984,13 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 + "但保留另一条配置限幅路径，不能视为完整速度解锁固件。\n\n"
                 + "写入期间保持车辆上电，不要锁车或断开蓝牙。"
                 : nzmix
-                ? "目标：NZMIX DIS v3.14 displayv4\n\n"
+                ? "目标：NZMIX DIS V1.3.14 displayv4\n\n"
                 + "Zeus 提供的第三方用户上传固件。当前仅完成文件哈希校验，固件封装格式和目标板兼容性尚未确认。\n"
                 + "写入前请确认车辆与 NZMIX DIS 目标一致。\n\n"
                 + "写入期间保持车辆上电，不要锁车或断开蓝牙。"
                 : f90m
                 ? "目标：F90M / 老款 FZMix DIS v2.5.11\n\n"
-                + "第三方用户上传的速度解锁固件。固件封装校验通过，但具体车型、目标板兼容性及实车刷写结果尚未确认；此方案没有内置原厂 DIS 固件可供恢复。\n"
+                + "第三方用户上传的速度解锁固件。固件封装校验通过，但具体车型、目标板兼容性及实车刷写结果尚未确认。\n"
                 + "写入前请确认车辆 DIS 型号与此固件相符。\n\n"
                 + "写入期间保持车辆上电，不要锁车或断开蓝牙。"
                 : "目标：DIS 仪表控制器\n\n"
@@ -1983,7 +2001,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 .setTitle(candidate
                         ? "确认写入候选显示分支固件"
                         : nzmix
-                        ? "确认写入 NZMIX v3.14 显示固件"
+                        ? "确认写入 NZMIX V1.3.14 显示固件"
                         : f90m ? "确认写入 F90M / 老款 FZMix 速度固件" : "确认写入速度解锁固件")
                 .setMessage(message)
                 .setPositiveButton(
@@ -1996,12 +2014,37 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                                         candidate
                                                 ? selectedFirmware + " 显示分支候选固件"
                                                 : nzmix
-                                                ? "NZMIX DIS v3.14 displayv4 固件"
+                                                ? "NZMIX DIS V1.3.14 displayv4 固件"
                                                 : selectedFirmware + " 速度解锁固件",
                                         disEncryptedSizeForSelection()
                                 )
                         )
                 )
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void confirmDisNzMixBoostOta() {
+        if (!canWriteNzMixBoost(client.isAuthenticated())) {
+            status("请连接并认证车辆，选择 NZMIX 方案后再写入。");
+            return;
+        }
+        new AppDialog.Builder(this)
+                .setTitle("确认写入 NZMIX " + NZMIX_DIS_BOOST_LABEL)
+                .setMessage("目标：NZMIX DIS 仪表控制器\n\n"
+                        + "第三方用户上传的固件，尚未进行实车刷写验证。\n"
+                        + "写入期间保持车辆上电，不要锁车或断开蓝牙。")
+                .setPositiveButton("继续", (dialog, which) -> showFinalFirmwareConfirmation(
+                        "NZMIX DIS 仪表控制器",
+                        () -> {
+                            if (!canWriteNzMixBoost(client.isAuthenticated())) {
+                                status("车辆连接或车型方案已变化，未写入固件。");
+                                return;
+                            }
+                            loadAndStartDisOta(NZMIX_DIS_BOOST_ASSET, NZMIX_DIS_BOOST_SHA256,
+                                    "NZMIX " + NZMIX_DIS_BOOST_LABEL, NZMIX_DIS_SIZE);
+                        }
+                ))
                 .setNegativeButton("取消", null)
                 .show();
     }
@@ -2296,7 +2339,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             return;
         }
         new AppDialog.Builder(this)
-                .setTitle("写入灯效固件 v13")
+                .setTitle("写入灯效固件 v14")
                 .setMessage(
                         "MZMIX2024 / ACM32F403 / DIS v601\n\n"
                                 + "P 档、行车灯与功率触发灯效，支持 1–10 Hz 爆闪。\n"
@@ -3116,7 +3159,6 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         disStockButton.setEnabled(
                 connected
                         && client.isAuthenticated()
-                        && hasDisStockFirmwareForSelection()
                         && !otaInProgress
                         && !lightCommandInProgress
         );
@@ -3127,6 +3169,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                         && !otaInProgress
                         && !lightCommandInProgress
         );
+        disNzMixBoostButton.setEnabled(canWriteNzMixBoost(authenticated));
         disF2zRescueButton.setEnabled(
                 connected
                         && client.isAuthenticated()
