@@ -12,9 +12,12 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # SYNC_TOKEN：只授权本仓库的 fine-grained PAT（Contents + Workflows 读写），
+      # 上游改了 .github/workflows/ 时才能推送；没配置时退回 GITHUB_TOKEN。
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
 
       - name: Merge upstream main
         run: |
@@ -22,5 +25,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add upstream https://github.com/EVWD1337/NinebotDebug.git
           git fetch upstream main
-          git merge upstream/main --no-edit
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "已是最新，无需同步"
+            exit 0
+          fi
+          if ! git merge upstream/main --no-edit; then
+            echo "::error::与上游合并冲突，需要手动处理"
+            git merge --abort
+            exit 1
+          fi
           git push origin main
