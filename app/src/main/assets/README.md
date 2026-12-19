@@ -9,7 +9,7 @@ confirming that the model, board target and hash are correct.
 ```text
 DIS_WMDLB25FKA0960_v601_blueEncrypt.bin
 DIS_WMDLB25FKA0960_v601_speed.bin
-DIS_v601_v4_Lighting_BLE_v14_Settings_blueEncrypt.bin
+DIS_v601_v4_Lighting_BLE_v14_Settings_TFT_R4_blueEncrypt.bin
 MZ3_30_original.bin
 MZ3_30_speed.bin
 MZ3_30_speed_toggle.bin
@@ -26,7 +26,7 @@ MZMIX25_stock.bin
 MZMIX25_speed.bin
 MZMAX2025_DIS_candidate.bin
 TFT_Z019CYX25E8C8297_v341_blueEncrypt.bin
-TFT_Z019CYX25E8C8297_v341_power_panel_v17_blueEncrypt.bin
+TFT_Z019CYX25E8C8297_v341_practical_v19_4_blueEncrypt.bin
 F2Z_110MAX_TFT_v342.bin
 F2Z_DIS_v865_stock.bin
 F2Z_DIS_v865_rescue.bin
@@ -40,6 +40,10 @@ NZMIX_DIS_v314_stock.bin
 NZMIX_DIS_ThirdParty_PurpleStrobe.bin
 F90M_DIS_v2_5_11_speed.bin
 F90M_DIS_v2_5_11_stock.bin
+VZMIX_DIS_v3_2_7_stock.bin
+VZMIX_DIS_v3_2_7_speed.bin
+MZ1_30_DIS_v2_0_4_stock.bin
+MZ1_30_DIS_v2_0_4_speed_kw.bin
 ```
 
 The SHA-256 constants used by the application are defined in
@@ -136,12 +140,13 @@ still read the exact filenames above from this directory.
 
 The removed boot-animation packages are intentionally not included.
 
-The MZMIX2024 lighting button uses `DIS_v601_v4_Lighting_BLE_v14_Settings_blueEncrypt.bin`
-(392968 bytes; SHA-256 `17aa57aea3f6c1460d5287d249ea969ec3fc9bc8e2cbdb861e5659959077669a`).
+The MZMIX2024 lighting button uses `DIS_v601_v4_Lighting_BLE_v14_Settings_TFT_R4_blueEncrypt.bin`
+(392968 bytes; SHA-256 `77c36de59ecd2dcea6e660bf70fddbd4611982922536879fa5ba96feeff4fd5c`).
 It keeps rainbow mode, alternates running-light colors globally, and supports a
 1–10 Hz strobe rate for P, running-light, and power-trigger effects.
 Power-trigger single-color modes use the selected primary color for every
-running-light marker. Version 14 adds lighting settings.
+running-light marker. Version 14 R4 supports vehicle settings communication
+with the matching TFT v19.4 menu firmware.
 
 F7 v2 enables the display fix: ON removes the 25 km/h cap and OFF applies it
 before unit conversion. It starts off, uses RAM only, and resets to off on every
@@ -246,17 +251,30 @@ The speed image passed container checksum validation. On-vehicle validation
 of both images is pending.
 
 
-The MZMIX2024 TFT v341 POWER panel v17 package is exposed only for the MZMIX2024
-profile:
+The manually selected VZ MIX and MZ1 30 profiles use the supplied
+third-party DIS firmware images.
 
 ```text
-TFT_Z019CYX25E8C8297_v341_power_panel_v17_blueEncrypt.bin
-  1796400 bytes
-  SHA-256: 5d0d1864988425474c3e712601915f7e7b07e0c43cdfce8267c58a31862a8310
+VZMIX_DIS_v3_2_7_stock.bin (99888 bytes)
+  SHA-256: c6fec3c61b19a26b4b8e0c13e858a9d1d9ef21780ac816309944a8869b08734c
+VZMIX_DIS_v3_2_7_speed.bin (99888 bytes)
+  SHA-256: 99d1da481d9b840d6dc93832f6f8b0e861500fe8c97161cdbf709e387fe23e62
+MZ1_30_DIS_v2_0_4_stock.bin (367104 bytes)
+  SHA-256: 01f9ae9a0d97ad2ec249cd91a7e3d6f72966a82d85221165a961a26fa35de80b
+MZ1_30_DIS_v2_0_4_speed_kw.bin (367104 bytes)
+  SHA-256: af40988b50df9ca53ca9f7d3587661e673ca4394d25ab6a44b678f5dbd1028d5
 ```
 
-It displays voltage, current, and power. The current value is derived from the
-signed power reading and voltage, so its accuracy depends on synchronized
-telemetry. TEA checksum and RAW4TFT container-length checks pass. The supplied
-test report covers emulator-based display and simulated communications. Cold
-boot, vehicle communications, and real current accuracy have not been tested.
+The MZMIX2024 TFT v341 practical menu v19.4 package is exposed only for the
+MZMIX2024 profile:
+
+```text
+TFT_Z019CYX25E8C8297_v341_practical_v19_4_blueEncrypt.bin
+  1812784 bytes
+  SHA-256: f18b363b4e31bec5e6acc3a830b90d7d8941900da47ac7914f30b1b695bedd76
+```
+
+This TFT firmware must be flashed together with DIS v14 TFT R4 for vehicle
+settings communication. The supplied paired-firmware test covers simulated
+register reads, writes and readback confirmation. On-vehicle communications
+remain unverified.

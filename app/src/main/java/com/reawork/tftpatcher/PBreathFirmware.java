@@ -1,9 +1,9 @@
 package com.reawork.tftpatcher;
 
-/** Exact embedded DIS v14 firmware identity. */
+/** Exact embedded DIS v14 TFT R4 firmware identity. */
 final class PBreathFirmware {
-    static final String ASSET = "DIS_v601_v4_Lighting_BLE_v14_Settings_blueEncrypt.bin";
-    static final String SHA256 = "17aa57aea3f6c1460d5287d249ea969ec3fc9bc8e2cbdb861e5659959077669a";
+    static final String ASSET = "DIS_v601_v4_Lighting_BLE_v14_Settings_TFT_R4_blueEncrypt.bin";
+    static final String SHA256 = "77c36de59ecd2dcea6e660bf70fddbd4611982922536879fa5ba96feeff4fd5c";
     static final int SIZE = 392968;
 
     private PBreathFirmware() {

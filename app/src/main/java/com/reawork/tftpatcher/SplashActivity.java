@@ -1,25 +1,26 @@
 package com.reawork.tftpatcher;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public final class SplashActivity extends Activity {
     private static final String TAG = "NinebotUpdate";
     private static final long VERSION_CHECK_HARD_TIMEOUT_MS = 6000L;
+    private static final int RELEASE_ANNOUNCEMENT_VERSION = 85;
     private static final String RELEASE_ANNOUNCEMENT_PREFS = "release_announcement";
     private static final String LAST_ANNOUNCED_VERSION = "last_announced_version";
     private boolean transitionStarted;
@@ -30,6 +31,9 @@ public final class SplashActivity extends Activity {
     private boolean waitingForBrowser;
     private boolean leftForBrowser;
     private View contentRoot;
+    private GlitchSplashView introView;
+    private ValueAnimator introAnimator;
+    private float introProgress;
     private TextView startupStatus;
     private AppDialog updateDialog;
     private AppDialog releaseAnnouncementDialog;
@@ -39,6 +43,7 @@ public final class SplashActivity extends Activity {
     private long noticeUnlockAt;
     private VersionChecker.UpdateInfo updateInfo;
     private final Runnable versionCheckTimeout = () -> finishVersionCheck(null);
+    private final Runnable startIntro = this::startIntroAnimation;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -47,6 +52,7 @@ public final class SplashActivity extends Activity {
         getWindow().setNavigationBarColor(AppUi.BG);
         contentRoot = createContentView();
         setContentView(contentRoot);
+        contentRoot.post(startIntro);
         if (!versionCheckFinished) {
             contentRoot.postDelayed(versionCheckTimeout, VERSION_CHECK_HARD_TIMEOUT_MS);
             VersionChecker.check(this, this::finishVersionCheck);
@@ -56,47 +62,48 @@ public final class SplashActivity extends Activity {
     private View createContentView() {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(AppUi.BG);
-        LinearLayout identity = AppUi.column(this);
-        identity.setGravity(Gravity.CENTER_HORIZONTAL);
-        identity.setAlpha(0f);
-        identity.setTranslationY(dp(12));
-        ImageView mark = new ImageView(this);
-        mark.setImageResource(R.drawable.app_icon_eye);
-        mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        identity.addView(mark, new LinearLayout.LayoutParams(dp(164), dp(164)));
-        TextView title = AppUi.text(this, getString(R.string.app_name), 28, AppUi.TEXT);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        title.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-2, -2);
-        titleParams.topMargin = dp(26);
-        identity.addView(title, titleParams);
-        TextView subtitle = AppUi.text(this, "连接 · 调试 · 自定义", 13, AppUi.MUTED);
-        subtitle.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(-2, -2);
-        subtitleParams.topMargin = dp(10);
-        identity.addView(subtitle, subtitleParams);
-        FrameLayout.LayoutParams identityParams = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
-        identityParams.bottomMargin = dp(50);
-        root.addView(identity, identityParams);
-        LinearLayout footer = AppUi.column(this);
-        footer.setGravity(Gravity.CENTER_HORIZONTAL);
+        introView = new GlitchSplashView(this);
+        introView.setProgress(introProgress);
+        root.addView(introView, new FrameLayout.LayoutParams(-1, -1));
         startupStatus = AppUi.text(this, "正在检查版本", 12, AppUi.MUTED);
         startupStatus.setGravity(Gravity.CENTER);
-        footer.addView(startupStatus, new LinearLayout.LayoutParams(-1, dp(28)));
-        TextView attribution = AppUi.text(this, "恶世科技", 11, AppUi.MUTED);
-        attribution.setAlpha(.55f);
-        attribution.setGravity(Gravity.CENTER);
-        footer.addView(attribution, new LinearLayout.LayoutParams(-1, dp(28)));
-        FrameLayout.LayoutParams footerParams = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        footerParams.setMargins(dp(24), 0, dp(24), dp(30));
-        root.addView(footer, footerParams);
-        root.post(() -> identity.animate().alpha(1f).translationY(0).setDuration(620)
-                .setInterpolator(new DecelerateInterpolator(1.4f)).withEndAction(() -> {
-                    introFinished = true;
-                    continueAfterStartupChecks();
-                }).start());
+        startupStatus.setVisibility(View.INVISIBLE);
+        FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(-1, dp(28), Gravity.BOTTOM);
+        statusParams.setMargins(dp(24), 0, dp(24), dp(24));
+        root.addView(startupStatus, statusParams);
         return root;
+    }
+
+    private void startIntroAnimation() {
+        if (isFinishing() || isDestroyed()) return;
+        if (introFinished || !ValueAnimator.areAnimatorsEnabled()) {
+            finishIntro();
+            return;
+        }
+        ValueAnimator animation = ValueAnimator.ofFloat(introProgress, 1f);
+        animation.setDuration(Math.round(GlitchSplashView.DURATION_MS * (1f - introProgress)));
+        animation.setInterpolator(new LinearInterpolator());
+        animation.addUpdateListener(frame -> {
+            introProgress = (float) frame.getAnimatedValue();
+            introView.setProgress(introProgress);
+        });
+        animation.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator completed) {
+                if (introAnimator != completed) return;
+                introAnimator = null;
+                finishIntro();
+            }
+        });
+        introAnimator = animation;
+        animation.start();
+    }
+
+    private void finishIntro() {
+        introProgress = 1f;
+        introView.setProgress(introProgress);
+        introFinished = true;
+        startupStatus.setVisibility(versionCheckFinished ? View.INVISIBLE : View.VISIBLE);
+        continueAfterStartupChecks();
     }
 
     private void finishVersionCheck(VersionChecker.UpdateInfo info) {
@@ -112,7 +119,7 @@ public final class SplashActivity extends Activity {
         versionCheckFinished = true;
         updateInfo = info != null ? info : VersionChecker.cachedInfo(this);
         contentRoot.removeCallbacks(versionCheckTimeout);
-        startupStatus.setText("");
+        startupStatus.setVisibility(View.INVISIBLE);
         continueAfterStartupChecks();
     }
 
@@ -152,7 +159,7 @@ public final class SplashActivity extends Activity {
     }
 
     private boolean shouldShowReleaseAnnouncement() {
-        return BuildConfig.VERSION_CODE == 84
+        return BuildConfig.VERSION_CODE == RELEASE_ANNOUNCEMENT_VERSION
                 && getSharedPreferences(RELEASE_ANNOUNCEMENT_PREFS, MODE_PRIVATE)
                 .getInt(LAST_ANNOUNCED_VERSION, 0) < BuildConfig.VERSION_CODE;
     }
@@ -160,8 +167,9 @@ public final class SplashActivity extends Activity {
     private void showReleaseAnnouncement() {
         if (releaseAnnouncementDialog != null && releaseAnnouncementDialog.isShowing()) return;
         AppDialog dialog = new AppDialog.Builder(this)
-                .setTitle("2.9.0 更新公告")
-                .setMessage("回退 NZMIX 解速固件。")
+                .setTitle(BuildConfig.VERSION_NAME + " 更新公告")
+                .setMessage("更新 MZMIX2024 菜单固件，TFT v19.4 需与 DIS v14 TFT R4 配套刷写。\n"
+                        + "新增 VZ MIX 和 MZ1 30 第三方固件，以及九号调试故障风格开屏动画。")
                 .setPositiveButton("知道了", (ignored, which) -> {
                     getSharedPreferences(RELEASE_ANNOUNCEMENT_PREFS, MODE_PRIVATE).edit()
                             .putInt(LAST_ANNOUNCED_VERSION, BuildConfig.VERSION_CODE)
@@ -183,6 +191,8 @@ public final class SplashActivity extends Activity {
         state.putString("displayedNotice", displayedNoticeIdentity);
         state.putString("acknowledgedNotice", acknowledgedNoticeIdentity);
         state.putLong("noticeUnlockAt", noticeUnlockAt);
+        state.putBoolean("introFinished", introFinished);
+        state.putFloat("introProgress", introProgress);
         state.putBoolean("versionCheckFinished", versionCheckFinished);
         if (updateInfo != null) {
             Bundle info = new Bundle();
@@ -207,6 +217,8 @@ public final class SplashActivity extends Activity {
         if (noticeUnlockAt - SystemClock.elapsedRealtime() > StartupNotice.LOCK_DURATION_MS) {
             noticeUnlockAt = SystemClock.elapsedRealtime() + StartupNotice.LOCK_DURATION_MS;
         }
+        introFinished = state.getBoolean("introFinished", false);
+        introProgress = introFinished ? 1f : state.getFloat("introProgress", 0f);
         versionCheckFinished = state.getBoolean("versionCheckFinished", false);
         versionCheckResolved = versionCheckFinished;
         Bundle info = state.getBundle("updateInfo");
@@ -273,6 +285,7 @@ public final class SplashActivity extends Activity {
     private void showDownloadError(String message) {
         startupStatus.setText(message);
         startupStatus.setTextColor(AppUi.ERROR);
+        startupStatus.setVisibility(View.VISIBLE);
         if (updateDialog != null) {
             updateDialog.setMessage(message);
             TextView action = updateDialog.getButton(AppDialog.BUTTON_POSITIVE);
@@ -294,8 +307,14 @@ public final class SplashActivity extends Activity {
     }
     @Override protected void onDestroy() {
         if (contentRoot != null) {
+            contentRoot.removeCallbacks(startIntro);
             contentRoot.removeCallbacks(versionCheckTimeout);
             contentRoot.animate().cancel();
+        }
+        if (introAnimator != null) {
+            ValueAnimator animation = introAnimator;
+            introAnimator = null;
+            animation.cancel();
         }
         if (updateDialog != null) {
             updateDialog.dismiss();
@@ -312,6 +331,10 @@ public final class SplashActivity extends Activity {
         super.onDestroy();
     }
     private void fadeIntoMain() {
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            openMain();
+            return;
+        }
         contentRoot.animate().alpha(0f).setDuration(180)
                 .setInterpolator(new DecelerateInterpolator()).withEndAction(this::openMain).start();
     }
