@@ -130,6 +130,8 @@ payload but uses the MZ2024 `RAW MZMIXVC1` container for cross-flash recovery.
 `F2Z_DIS_v865_25.bin` is the vehicle-tested F2z v865 display-limit unlock and
 keeps the original `RAW F2ZVCU` container.
 
+F2Z_110MAX_DIS_2401_lighting_base.bin is the version-six DIS 2401 lighting generator base supplied by 春知寒. Its SHA-256 is eee3fe2abb4b8f6d9bfd48ee614c2651f0749c97040eb074fe95f327917fedaa and size is 430156 bytes. The generator checks the base before changing its documented lighting configuration words and container CRC, then applies TEA encryption. Generated packages are limited to 0KDK F2z 110 Max half-color displays.
+
 `F2Z_110MAX_DIS_2401_stock.bin` and `F2Z_110MAX_DIS_2401_speed.bin` are the
 separate `F2z 110 Max` DIS 2401 pair. Both use the `RAW D3X2FCT` container.
 The speed image differs from stock by one payload byte plus its payload CRC.
@@ -234,7 +236,7 @@ NZMIX_DIS_ThirdParty_PurpleStrobe.bin (102408 bytes)
 The app verifies each file's size and SHA-256 before writing. The V1.3.14 stock
 image and the third-party upload await on-vehicle validation.
 
-The manual `F90M / 老款 FZMix` profile offers V2.5.11 stock recovery and a
+The manual `F90M / Fz110 / 老款 FZMix` profile offers V2.5.11 stock recovery and a
 third-party speed image. Both files are bundled as supplied.
 
 ```text
@@ -249,6 +251,9 @@ F90M_DIS_v2_5_11_speed.bin (103688 bytes)
 
 The speed image passed container checksum validation. On-vehicle validation
 of both images is pending.
+
+The `Fz110` vehicle (code `N9DP`) auto-selects this shared profile and
+reuses the two images above without duplicating them.
 
 
 The manually selected VZ MIX and MZ1 30 profiles use the supplied
@@ -271,7 +276,7 @@ MZMIX2024 profile:
 ```text
 TFT_Z019CYX25E8C8297_v341_practical_v19_4_blueEncrypt.bin
   1812784 bytes
-  SHA-256: f18b363b4e31bec5e6acc3a830b90d7d8941900da47ac7914f30b1b695bedd76
+  SHA-256: 3fe2124b494fe8e9a001c9b6fc512995f04c1e97057f73c4704e0db46cd1bed0
 ```
 
 This TFT firmware must be flashed together with DIS v14 TFT R4 for vehicle

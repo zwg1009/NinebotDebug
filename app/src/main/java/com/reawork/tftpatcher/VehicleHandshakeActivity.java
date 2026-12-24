@@ -53,6 +53,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private static final int REQUEST_PICK_TFT_FIRMWARE = 2003;
     private static final int REQUEST_WIFI_PERMISSION = 2004;
     private static final int REQUEST_ENABLE_BLUETOOTH = 2005;
+    private static final int REQUEST_F2Z_LIGHTING_FIRMWARE = 2006;
     private static final String FIRMWARE_MZMIX_V1 = "MZMIX2024";
     private static final String FIRMWARE_MZMAX2025 = "MZMAX2025";
     private static final String FIRMWARE_MZ3_30 = "MZ3 30";
@@ -65,7 +66,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private static final String FIRMWARE_F2Z_110MAX = "F2z 110 Max";
     private static final String FIRMWARE_CZ90 = "Cz90";
     private static final String FIRMWARE_NZMIX = "NZMIX";
-    private static final String FIRMWARE_F90M = "F90M / 老款 FZMix";
+    private static final String FIRMWARE_F90M = "F90M / Fz110 / 老款 FZMix";
     private static final String FIRMWARE_VZMIX = "VZ MIX";
     private static final String FIRMWARE_MZ1_30 = "MZ1 30";
     private static final String DIS_STOCK_ASSET =
@@ -246,6 +247,8 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private PowerPeakDialog powerPeakDialog;
     private long powerPeakOpenEpoch;
     private Button pBreathFirmwareButton;
+    private Button f2zLightingFirmwareButton;
+    private LinearLayout f2zLightingCard;
     private LinearLayout lightingSection;
     private LinearLayout mz3SpeedSection;
     private CheckBox mz3SpeedUnlockCheck;
@@ -311,6 +314,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             LightingProtocol.defaultState(LightingProtocol.RUNNING)
     };
     private byte[] selectedDisFirmware;
+    private boolean selectedDisFirmwareF2zLightingOnly;
     private byte[] selectedTftFirmware;
     private String selectedDisFirmwareName = "";
     private String selectedTftFirmwareName = "";
@@ -546,6 +550,15 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         featured.setPadding(dp(10), dp(8), dp(10), dp(8));
         addOperation(featured, pBreathFirmwareButton, 0);
         root.addView(featured);
+        f2zLightingCard = AppUi.card(this);
+        f2zLightingCard.setPadding(dp(10), dp(8), dp(10), dp(8));
+        f2zLightingCard.setVisibility(View.GONE);
+        f2zLightingFirmwareButton = createOperationButton(
+                "F2Z 110 Max 灯效固件包\nDIS 2401 · 低 P 档灯与行车灯"
+        );
+        f2zLightingFirmwareButton.setOnClickListener(v -> openF2ZLightingFirmwareMaker());
+        addOperation(f2zLightingCard, f2zLightingFirmwareButton, 0);
+        root.addView(f2zLightingCard);
         LinearLayout stock = AppUi.card(this);
         stock.setPadding(dp(8), dp(6), dp(8), dp(6));
         disStockButton = createOperationButton("仪表控制器 DIS\n恢复原厂固件");
@@ -899,6 +912,12 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             View group = (View) pBreathFirmwareButton.getParent();
             group.setVisibility(FIRMWARE_MZMIX_V1.equals(selectedFirmware) ? View.VISIBLE : View.GONE);
         }
+        if (f2zLightingCard != null) {
+            f2zLightingCard.setVisibility(isF2z110MaxProfile() ? View.VISIBLE : View.GONE);
+        }
+        if (f2zLightingFirmwareButton != null) {
+            f2zLightingFirmwareButton.setEnabled(!otaInProgress && !lightCommandInProgress);
+        }
         boolean hasSpeedDis = hasDisSpeedFirmwareForSelection();
         String operationProfile = operationProfileLabel();
         if (firmwareSelector != null) {
@@ -922,7 +941,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                     : isNzMixProfile()
                     ? "DIS · NZMIX\n第三方显示固件 · V1.3.14"
                     : isF90mProfile()
-                    ? "DIS · F90M / 老款 FZMix\n解速固件 · v2.5.11"
+                    ? "DIS · F90M / Fz110 / 老款 FZMix\n解速固件 · v2.5.11"
                     : isVzMixProfile()
                     ? "DIS · VZ MIX v3.2.7\n解速固件\n第三方用户上传"
                     : isMz1Profile()
@@ -976,7 +995,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             disStockButton.setText(isNzMixProfile()
                     ? "DIS · NZMIX\n恢复原厂固件 · V1.3.14"
                     : isF90mProfile()
-                    ? "DIS · F90M / 老款 FZMix\n恢复原厂固件 · V2.5.11"
+                    ? "DIS · F90M / Fz110 / 老款 FZMix\n恢复原厂固件 · V2.5.11"
                     : isVzMixProfile()
                     ? "DIS · VZ MIX v3.2.7\n恢复原厂固件\n第三方用户上传"
                     : isMz1Profile()
@@ -991,8 +1010,6 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         if (thirdPartyNoticeView != null) {
             thirdPartyNoticeView.setText(isMzMax2025Profile()
                     ? "拾贰提供候选固件 · 未经实车验证"
-                    : isF90mProfile()
-                    ? "第三方用户上传固件 · 暂无原厂固件"
                     : "第三方提供");
             thirdPartyNoticeView.setVisibility(
                     isThirdPartySpeedProfile() && !isNzMixProfile()
@@ -1043,6 +1060,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         if (pBreathFirmwareButton != null) {
             pBreathFirmwareButton.setEnabled(pBreathReady && hasPBreathFirmwareAsset());
         }
+        if (f2zLightingFirmwareButton != null) {
+            f2zLightingFirmwareButton.setEnabled(!otaInProgress && !lightCommandInProgress);
+        }
         status("已选择 " + selectedFirmware + " 固件");
     }
 
@@ -1054,7 +1074,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             return "MZ1 30 DIS v2.0.4";
         }
         if (isF90mProfile()) {
-            return "F90M / 老款 FZMix DIS v2.5.11";
+            return "F90M / Fz110 / 老款 FZMix DIS v2.5.11";
         }
         if (isNzMixProfile()) {
             return "NZMIX DIS V1.3.14";
@@ -1605,7 +1625,8 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         }
         if (deviceMetaView != null) {
             deviceMetaView.setText(
-                    (hit.advertisedName == null ? selectedAddress : hit.advertisedName)
+                    (hit.advertisedName == null ? selectedAddress
+                            : VehicleModelCatalog.visibleDeviceName(hit.advertisedName))
                             + " · 正在连接"
             );
         }
@@ -1622,6 +1643,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     }
 
     private void selectFirmwareForVehicle(String serial) {
+        if (serial != null) serial = serial.trim();
         if (serial == null || serial.length() < 4) {
             return;
         }
@@ -1649,6 +1671,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             targetProfile = FIRMWARE_F2Z_110MAX;
         } else if ("0MDA".equals(code)) {
             targetProfile = FIRMWARE_CZ90;
+        } else if ("N9DP".equals(code) || VehicleModelCatalog.isF90mSerial(serial)) {
+            // Fz110 and F90M share DIS v2.5.11 and its locked 128 B OTA profile.
+            targetProfile = FIRMWARE_F90M;
         }
         if (targetProfile != null && !targetProfile.equals(selectedFirmware)) {
             selectedFirmware = targetProfile;
@@ -1693,6 +1718,63 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         }));
     }
 
+    private void openF2ZLightingFirmwareMaker() {
+        if (!isF2z110MaxProfile()) {
+            status("F2Z 灯效包仅适用于 F2z 110 Max / DIS 2401。");
+            return;
+        }
+        if (currentIdentity != null && currentIdentity.serial != null
+                && !currentIdentity.serial.trim().toUpperCase(Locale.US).startsWith("0KDK")) {
+            status("当前连接车辆不是 0KDK F2z 110 Max，已停止打开灯效制作页。");
+            return;
+        }
+        if (otaInProgress || lightCommandInProgress) {
+            status("已有固件操作正在执行。");
+            return;
+        }
+        Intent intent = new Intent(this, F2ZLightingFirmwareActivity.class);
+        intent.putExtra(F2ZLightingFirmwareActivity.EXTRA_MODEL_LABEL, f2zModelLabel());
+        startActivityForResult(intent, REQUEST_F2Z_LIGHTING_FIRMWARE);
+        overridePendingTransition(R.anim.settings_page_enter, R.anim.settings_page_exit);
+    }
+
+    private String f2zModelLabel() {
+        if (currentIdentity != null && currentIdentity.serial != null
+                && currentIdentity.serial.trim().toUpperCase(Locale.US).startsWith("0KDK")) {
+            return "自动识别：F2z 110 Max（0KDK）";
+        }
+        return "当前方案：F2z 110 Max / DIS 2401";
+    }
+
+    private void applyGeneratedF2ZFirmware(F2ZFirmwareHandoff.Entry entry) {
+        if (entry == null) return;
+        if (!isF2z110MaxProfile()) {
+            status("生成的 DIS 2401 灯效包仅适用于 F2z 110 Max，未填入本地固件。");
+            return;
+        }
+        selectedDisFirmware = entry.bytes;
+        selectedDisFirmwareF2zLightingOnly = true;
+        selectedDisFirmwareName = entry.name;
+        selectedDisFirmwareSha256 = entry.sha256;
+        updateCustomFirmwareInfo();
+        updateConnectionUi(client.isAuthenticated());
+        status("已填入 F2z 110 Max DIS 2401 灯效包；按原版双确认流程写入。");
+        reportView.append("\n\n[F2Z LIGHTING] generated"
+                + "\nname=" + entry.name
+                + "\nsize=" + entry.bytes.length
+                + "\nsha256=" + entry.sha256
+                + "\nconfig=" + entry.summary);
+        new AppDialog.Builder(this)
+                .setTitle("F2Z 灯效包已填入本地 DIS")
+                .setMessage("目标车型：F2z 110 Max（0KDK）/ DIS 2401 半彩屏"
+                        + "\n文件：" + entry.name
+                        + "\n大小：" + String.format(Locale.US, "%,d", entry.bytes.length) + " B"
+                        + "\n配置：" + entry.summary
+                        + "\n\n此包不适用于 F2z 110 v865 或其他车型/屏幕版本。写入前请再次核对实车型号，并准备原厂恢复固件。")
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
     private void chooseFirmwareFile(boolean tft) {
         if (otaInProgress || lightCommandInProgress) {
             status("已有固件操作正在执行。");
@@ -1734,6 +1816,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                         selectedTftFirmwareSha256 = sha256;
                     } else {
                         selectedDisFirmware = firmware;
+                        selectedDisFirmwareF2zLightingOnly = false;
                         selectedDisFirmwareName = displayName;
                         selectedDisFirmwareSha256 = sha256;
                     }
@@ -1772,6 +1855,13 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         String name = tft ? selectedTftFirmwareName : selectedDisFirmwareName;
         if (firmware == null) {
             status(tft ? "请先选择 TFT 固件文件。" : "请先选择 DIS 固件文件。");
+            return;
+        }
+        boolean f2zLightingPackage = !tft
+                && (selectedDisFirmwareF2zLightingOnly
+                || (name != null && name.startsWith("F2Z110MAX_DIS2401_")));
+        if (f2zLightingPackage && !isF2z110MaxProfile()) {
+            status("F2Z DIS 2401 灯效包仅适用于 F2z 110 Max，已阻止写入。");
             return;
         }
         String target = tft ? "TFT 显示屏" : "DIS 仪表控制器";
@@ -1901,7 +1991,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             case NZMIX_DIS_BOOST_SHA256:
                 return "NZMIX DIS " + NZMIX_DIS_BOOST_LABEL + "（第三方用户上传）";
             case F90M_DIS_STOCK_SHA256:
-                return "F90M DIS V2.5.11 原厂";
+                return "F90M / Fz110 / 老款 FZMix DIS V2.5.11 原厂";
+            case F90M_DIS_SPEED_SHA256:
+                return "F90M / Fz110 / 老款 FZMix DIS V2.5.11 解速";
             case VZMIX_DIS_STOCK_SHA256:
                 return "VZ MIX DIS v3.2.7 原厂（第三方用户上传）";
             case VZMIX_DIS_SPEED_SHA256:
@@ -1990,7 +2082,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 + (isNzMixProfile()
                 ? "NZMIX DIS V1.3.14 原厂固件由用户提供，尚未进行实车刷写验证。\n\n"
                 : isF90mProfile()
-                ? "F90M / 老款 FZMix DIS V2.5.11 原厂固件由用户提供，尚未进行实车刷写验证。\n\n"
+                ? "F90M / Fz110 / 老款 FZMix DIS V2.5.11 原厂固件由用户提供，尚未进行实车刷写验证。\n\n"
                 : isMmax110Mk2Profile()
                 ? "MMax110MK2 DIS 原厂固件由用户提供，尚未进行实车刷写验证。\n\n"
                 : (isVzMixProfile() || isMz1Profile())
@@ -2077,7 +2169,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 + "写入前请确认车辆与 NZMIX DIS 目标一致。\n\n"
                 + "写入期间保持车辆上电，不要锁车或断开蓝牙。"
                 : f90m
-                ? "目标：F90M / 老款 FZMix DIS v2.5.11\n\n"
+                ? "目标：F90M / Fz110 / 老款 FZMix DIS v2.5.11\n\n"
                 + "第三方用户上传的速度解锁固件。固件封装校验通过，但具体车型、目标板兼容性及实车刷写结果尚未确认。\n"
                 + "写入前请确认车辆 DIS 型号与此固件相符。\n\n"
                 + "写入期间保持车辆上电，不要锁车或断开蓝牙。"
@@ -2096,7 +2188,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                         : nzmix
                         ? "确认写入 NZMIX V1.3.14 显示固件"
                         : f90m
-                        ? "确认写入 F90M / 老款 FZMix 速度固件"
+                        ? "确认写入 F90M / Fz110 / 老款 FZMix 速度固件"
                         : (vzmix || mz1)
                         ? "确认写入 " + selectedFirmware + " " + thirdPartySpeedLabel
                         : "确认写入速度解锁固件")
@@ -2376,7 +2468,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                         + "target=0x01\n"
                         + "trans_mode=1"
         );
-        client.startDisOta(firmware, new VehicleBleClient.DisOtaListener() {
+        client.startDisOta(firmware, isF90mProfile(), new VehicleBleClient.DisOtaListener() {
             @Override
             public void onStage(String message) {
                 runOnUiThread(() -> {
@@ -3148,6 +3240,10 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     @Override
     public void onIdentity(VehicleBleClient.Identity identity) {
         runOnUiThread(() -> {
+            // Reconcile the initial BLE name with the vehicle's serial only once, before pairing.
+            if (currentIdentity == null && (isF90mProfile() || VehicleModelCatalog.isF90mSerial(identity.serial))) {
+                selectFirmwareForVehicle(identity.serial);
+            }
             currentIdentity = identity;
             updateConnectionUi(true);
             reportView.append(
@@ -3257,6 +3353,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         pBreathFirmwareButton.setEnabled(
                 pBreathReady && hasPBreathFirmwareAsset()
         );
+        if (f2zLightingFirmwareButton != null) {
+            f2zLightingFirmwareButton.setEnabled(!otaInProgress && !lightCommandInProgress);
+        }
         firmwareSelector.setEnabled(!otaInProgress && !lightCommandInProgress);
         firmwareDropdown.setEnabled(!otaInProgress && !lightCommandInProgress);
         disStockButton.setEnabled(
@@ -3332,6 +3431,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             pBreathColorButton.setEnabled(false);
             runningLightButton.setEnabled(false);
             pBreathFirmwareButton.setEnabled(false);
+            if (f2zLightingFirmwareButton != null) {
+                f2zLightingFirmwareButton.setEnabled(false);
+            }
             disStockButton.setEnabled(false);
             disSpeedButton.setEnabled(false);
             disF2zRescueButton.setEnabled(false);
@@ -3508,6 +3610,12 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 startScan(unfiltered);
             } else {
                 status("蓝牙仍未开启，无法搜索车辆。");
+            }
+            return;
+        }
+        if (requestCode == REQUEST_F2Z_LIGHTING_FIRMWARE) {
+            if (resultCode == RESULT_OK) {
+                applyGeneratedF2ZFirmware(F2ZFirmwareHandoff.take());
             }
             return;
         }
@@ -3729,7 +3837,8 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
 
         String inventoryLabel() {
             StringBuilder builder = new StringBuilder();
-            String displayName = advertisedName == null ? "(unnamed)" : advertisedName;
+            String displayName = advertisedName == null ? "(unnamed)"
+                    : VehicleModelCatalog.visibleDeviceName(advertisedName);
             String modelLabel = VehicleModelCatalog.scanLabel(advertisedName);
             if (modelLabel != null) {
                 builder.append(modelLabel).append('\n');

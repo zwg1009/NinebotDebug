@@ -16,6 +16,7 @@ import java.util.Set;
  */
 public final class VehicleModelCatalog {
     private static final Map<String, List<ModelEntry>> MODELS = new LinkedHashMap<>();
+    private static final String F90M = "F90M";
 
     static {
         // ===== 手动维护区：修改四位代号或车型名称只需要改这里 =====
@@ -33,12 +34,14 @@ public final class VehicleModelCatalog {
         add("0KDK", "F2z110 MAX");
         add("0MDA", "Cz90");
         add("26DA", "Fz1 60");
+        add("N9DP", "Fz110");
         add("36DC", "FZ330");
         add("36DB", "Fz3 110");
         add("3QDB", "Fz5 110");
         add("4LDA", "Mz3 30");
         add("4LDB", "Mz3 30闪骑");
         add("2HDC", "N3 70c");
+        add("N9DF", F90M);
         // ===== 手动维护区结束 =====
     }
 
@@ -76,11 +79,23 @@ public final class VehicleModelCatalog {
         return match == null ? null : match.displayName;
     }
 
+    static boolean isF90mSerial(String serial) {
+        return F90M.equals(displayName(serial));
+    }
+
+    // Show enough to distinguish nearby vehicles without presenting a prefix as a requirement.
+    static String visibleDeviceName(String advertisedName) {
+        if (!isF90mSerial(advertisedName)) return advertisedName;
+        String serial = normalize(advertisedName);
+        return serial.length() < 8 ? "****" : "****" + serial.substring(serial.length() - 4);
+    }
+
     public static String scanLabel(String advertisedSerial) {
         Match match = find(advertisedSerial);
         if (match == null) {
             return null;
         }
+        if (F90M.equals(match.displayName)) return match.displayName;
         return match.displayName + " (" + match.code + ")";
     }
 
